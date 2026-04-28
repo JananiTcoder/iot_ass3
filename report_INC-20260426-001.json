@@ -1,0 +1,39 @@
+{
+  "incident_id": "INC-20260426-001",
+  "alert_type": "CRITICAL",
+  "message": "Gas leak detected at Sector 7 Industrial Zone. Evacuate immediately. Avoid open flames. Report to the designated assembly point.",
+  "total": 2,
+  "sms_sent": 2,
+  "sms_failed": 0,
+  "calls_initiated": 2,
+  "calls_failed": 0,
+  "duration_seconds": 2.48,
+  "started_at": "2026-04-26T14:22:31.729403+00:00",
+  "completed_at": "2026-04-26T14:22:34.210687+00:00",
+  "results": [
+    {
+      "name": "Control Room",
+      "phone": "+917358638407",
+      "role": "admin",
+      "sms_status": "sent",
+      "call_status": "initiated",
+      "sms_sid": "SMe84a0acaf59e6c7c1f3cf45732613758",
+      "call_sid": "CA2bd596d8a572efcba369592018d898df",
+      "sms_error": null,
+      "call_error": null,
+      "timestamp": "2026-04-26T14:22:34.039797+00:00"
+    },
+    {
+      "name": "Fire Unit 1",
+      "phone": "+919345811866",
+      "role": "fire",
+      "sms_status": "sent",
+      "call_status": "initiated",
+      "sms_sid": "SMe19d3a9b9e128e4b673d678b488badf9",
+      "call_sid": "CA62ff8320001f8c8f9082b55659854513",
+      "sms_error": null,
+      "call_error": null,
+      "timestamp": "2026-04-26T14:22:34.210063+00:00"
+    }
+  ]
+}

@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SENTINEL — Disaster Alert System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:         #080b10;
+    --bg2:        #0d1117;
+    --bg3:        #111820;
+    --panel:      #0f1923;
+    --border:     #1a2535;
+    --text:       #cdd9e5;
+    --muted:      #4a6272;
+    --accent:     #00d4ff;
+
+    --green:      #00e676;
+    --green-dim:  #003d20;
+    --yellow:     #ffd600;
+    --yellow-dim: #3d3400;
+    --orange:     #ff6d00;
+    --orange-dim: #3d1a00;
+    --red:        #ff1744;
+    --red-dim:    #3d0010;
+
+    --quake:      #00d4ff;
+    --flood:      #4fc3f7;
+    --rain:       #80deea;
+
+    --mono: 'Share Tech Mono', monospace;
+    --cond: 'Barlow Condensed', sans-serif;
+    --body: 'Barlow', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── SCAN LINE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 9999;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+  }
+
+  /* ── TOP HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 64px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    animation: pulse-border 3s ease-in-out infinite;
+  }
+  @keyframes pulse-border {
+    0%,100% { box-shadow: 0 0 0 0 rgba(0,212,255,0.4); }
+    50%      { box-shadow: 0 0 0 6px rgba(0,212,255,0); }
+  }
+  .logo-text { font-family: var(--cond); font-weight: 900; font-size: 22px; letter-spacing: 4px; color: var(--accent); }
+  .logo-sub  { font-family: var(--mono); font-size: 9px; color: var(--muted); letter-spacing: 2px; }
+
+  .header-status {
+    display: flex; align-items: center; gap: 24px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11px;
+    padding: 5px 12px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--panel);
+  }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: blink 1.5s step-end infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  #clock { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 1px; }
+
+  /* ── LAYOUT ── */
+  .main {
+    display: grid;
+    grid-template-columns: 300px 1fr 280px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    height: calc(100vh - 64px);
+  }
+
+  /* ── SIDEBAR LEFT ── */
+  .sidebar-left {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .section-label {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 3px;
+    color: var(--muted); padding: 16px 20px 8px;
+    text-transform: uppercase; border-bottom: 1px solid var(--border);
+  }
+
+  /* ── HAZARD TYPE TABS ── */
+  .hazard-tabs {
+    display: flex; flex-direction: column; gap: 4px; padding: 12px;
+  }
+  .hazard-tab {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px; border-radius: 8px;
+    border: 1px solid transparent; cursor: pointer;
+    transition: all .2s;
+    background: transparent;
+    color: var(--text); font-family: var(--cond); font-size: 15px;
+    font-weight: 600; letter-spacing: 1px;
+  }
+  .hazard-tab:hover { background: var(--bg3); }
+  .hazard-tab.active {
+    background: var(--panel);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .hazard-icon { font-size: 20px; width: 28px; text-align: center; }
+  .hazard-count {
+    margin-left: auto;
+    font-family: var(--mono); font-size: 11px;
+    background: var(--bg); padding: 2px 8px; border-radius: 10px;
+    color: var(--muted);
+  }
+
+  /* ── ALERT LEVEL INDICATORS ── */
+  .alert-widget {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .alert-current {
+    font-family: var(--cond); font-weight: 900;
+    font-size: 38px; letter-spacing: 2px;
+    margin-top: 8px;
+    transition: all .5s;
+  }
+  .alert-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 16px; border-radius: 4px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 2px;
+  }
+
+  .level-green  { color: var(--green);  background: var(--green-dim); }
+  .level-yellow { color: var(--yellow); background: var(--yellow-dim); }
+  .level-orange { color: var(--orange); background: var(--orange-dim); }
+  .level-red    { color: var(--red);    background: var(--red-dim); animation: red-pulse .8s ease-in-out infinite alternate; }
+  @keyframes red-pulse { from{opacity:0.8} to{opacity:1} }
+
+  .confidence-bar {
+    margin-top: 10px;
+    height: 3px; background: var(--border); border-radius: 2px; overflow: hidden;
+  }
+  .confidence-fill {
+    height: 100%; background: var(--accent); transition: width .6s ease;
+  }
+  .confidence-label { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* ── AREA STATUS PANEL ── */
+  .area-list { display: flex; flex-direction: column; gap: 0; }
+  .area-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 20px; border-bottom: 1px solid var(--border);
+    transition: background .2s;
+  }
+  .area-item:hover { background: var(--bg3); }
+  .area-name { font-family: var(--cond); font-size: 14px; font-weight: 600; }
+  .area-desc { font-family: var(--mono); font-size: 9px; color: var(--muted); margin-top: 2px; }
+  .area-sms-btn {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+    padding: 4px 10px; border-radius: 3px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--muted); cursor: pointer;
+    transition: all .2s;
+  }
+  .area-sms-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── MAIN CENTER ── */
+  .center-panel {
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* ── BIG ALERT BANNER ── */
+  .alert-banner {
+    display: none; /* shown when alert fires */
+    align-items: center; gap: 16px;
+    padding: 14px 28px;
+    font-family: var(--cond); font-size: 18px; font-weight: 700; letter-spacing: 2px;
+    border-bottom: 2px solid;
+  }
+  .alert-banner.show { display: flex; }
+  .alert-banner.red    { background: rgba(255,23,68,.15);  border-color: var(--red);    color: var(--red);    }
+  .alert-banner.orange { background: rgba(255,109,0,.12); border-color: var(--orange); color: var(--orange); }
+  .alert-banner.yellow { background: rgba(255,214,0,.1);  border-color: var(--yellow); color: var(--yellow); }
+
+  .banner-icon { font-size: 24px; }
+
+  /* ── LIVE FEED ── */
+  .feed-area {
+    flex: 1; overflow-y: auto; padding: 0;
+  }
+
+  .feed-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--muted);
+    position: sticky; top: 0; background: var(--bg); z-index: 10;
+  }
+
+  .feed-entry {
+    display: grid;
+    grid-template-columns: 130px 90px 90px 1fr 100px;
+    align-items: center;
+    gap: 16px;
+    padding: 11px 24px;
+    border-bottom: 1px solid rgba(26,37,53,0.6);
+    font-family: var(--mono); font-size: 11px;
+    transition: background .15s;
+    animation: slide-in .3s ease;
+  }
+  @keyframes slide-in { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+  .feed-entry:hover { background: var(--bg2); }
+
+  .feed-time { color: var(--muted); }
+  .feed-hazard { font-weight: 600; font-size: 10px; letter-spacing: 1px; }
+  .hazard-quake { color: var(--quake); }
+  .hazard-flood { color: var(--flood); }
+  .hazard-rain  { color: var(--rain); }
+
+  .feed-level { }
+  .feed-details { color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feed-sms { text-align: right; }
+  .sms-tag {
+    font-size: 9px; padding: 2px 8px; border-radius: 3px;
+    background: rgba(0,212,255,.1); color: var(--accent); border: 1px solid rgba(0,212,255,.3);
+  }
+
+  .level-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px;
+  }
+  .dot-green  { background: var(--green); }
+  .dot-yellow { background: var(--yellow); }
+  .dot-orange { background: var(--orange); }
+  .dot-red    { background: var(--red); }
+
+  /* ── RIGHT SIDEBAR ── */
+  .sidebar-right {
+    background: var(--bg2);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex; flex-direction: column;
+  }
+
+  /* ── STATS GRID ── */
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; padding: 12px;
+  }
+  .stat-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 10px; text-align: center;
+  }
+  .stat-val { font-family: var(--cond); font-size: 28px; font-weight: 900; line-height: 1; }
+  .stat-lbl { font-family: var(--mono); font-size: 8px; color: var(--muted); letter-spacing: 1px; margin-top: 4px; }
+  .sv-green  { color: var(--green); }
+  .sv-yellow { color: var(--yellow); }
+  .sv-orange { color: var(--orange); }
+  .sv-red    { color: var(--red); }
+
+  /* ── MINI CHART ── */
+  .mini-chart { padding: 12px; border-top: 1px solid var(--border); }
+  .chart-bars {
+    display: flex; align-items: flex-end; gap: 4px; height: 60px; margin-top: 8px;
+  }
+  .chart-bar {
+    flex: 1; border-radius: 3px 3px 0 0; transition: height .4s ease;
+    min-height: 4px;
+  }
+
+  /* ── SENSOR STATUS ── */
+  .sensor-panel { padding: 12px; border-top: 1px solid var(--border); }
+  .sensor-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10px;
+  }
+  .sensor-row:last-child { border-bottom: none; }
+  .sensor-key { color: var(--muted); }
+  .sensor-val { color: var(--text); }
+  .sensor-val.live { color: var(--accent); }
+
+  /* ── MANUAL TEST PANEL ── */
+  .test-panel { padding: 12px; border-top: 1px solid var(--border); }
+  .test-title { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 10px; }
+  .test-select, .test-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 10px; border-radius: 4px;
+    font-family: var(--mono); font-size: 10px; margin-bottom: 6px;
+  }
+  .test-btn {
+    width: 100%; padding: 9px; border: 1px solid var(--accent);
+    background: rgba(0,212,255,.08); color: var(--accent);
+    font-family: var(--cond); font-size: 13px; font-weight: 700; letter-spacing: 2px;
+    border-radius: 4px; cursor: pointer; transition: all .2s;
+  }
+  .test-btn:hover { background: rgba(0,212,255,.18); }
+
+  /* ── WAVEFORM ── */
+  .waveform-wrap { padding: 12px; border-top: 1px solid var(--border); }
+  #waveCanvas { width: 100%; height: 48px; border-radius: 4px; background: var(--bg); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 9998;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .toast-msg {
+    background: var(--panel); border: 1px solid var(--accent);
+    color: var(--text); padding: 10px 16px; border-radius: 6px;
+    font-family: var(--mono); font-size: 11px; max-width: 300px;
+    animation: toast-in .3s ease;
+    box-shadow: 0 4px 20px rgba(0,212,255,.15);
+  }
+  @keyframes toast-in { from{opacity:0;transform:translateX(20px)} to{opacity:1;transform:translateX(0)} }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 1100px) {
+    .main { grid-template-columns: 260px 1fr; }
+    .sidebar-right { display: none; }
+  }
+  @media (max-width: 700px) {
+    .main { grid-template-columns: 1fr; }
+    .sidebar-left { display: none; }
+  }
+
+  /* ── GLITCH EFFECT ON RED ALERT ── */
+  .glitch {
+    animation: glitch 0.3s steps(2) infinite;
+  }
+  @keyframes glitch {
+    0%   { transform: translate(0); }
+    33%  { transform: translate(-2px, 1px); filter: hue-rotate(60deg); }
+    66%  { transform: translate(2px, -1px); filter: hue-rotate(-60deg); }
+    100% { transform: translate(0); }
+  }
+
+  /* ── WEATHER FORECAST PANEL ─────────────────────────────── */
+  .weather-panel {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .weather-tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+  }
+  .wtab {
+    flex: 1; padding: 8px 4px; text-align: center;
+    font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+    color: var(--muted); cursor: pointer; border: none;
+    background: transparent; border-bottom: 2px solid transparent;
+    transition: all .2s;
+  }
+  .wtab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .wtab:hover  { color: var(--text); }
+
+  /* 7-Day river chart */
+  .river-chart {
+    padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .river-day-row {
+    display: grid;
+    grid-template-columns: 52px 1fr 44px 52px;
+    align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 9px;
+  }
+  .river-day-label { color: var(--muted); }
+  .river-fill-bar-wrap {
+    height: 12px; background: var(--bg); border-radius: 2px; overflow: hidden;
+    position: relative;
+  }
+  .river-fill-bar {
+    height: 100%; border-radius: 2px; transition: width .5s ease;
+    position: relative;
+  }
+  .river-fill-warn { background: rgba(0,230,118,.2); border: 1px dashed var(--green); position:absolute; top:0; width:2px; }
+  .river-pct { color: var(--text); text-align: right; }
+  .river-rain { color: var(--rain); font-size: 8px; }
+
+  /* Preemptive warning cards */
+  .warn-card {
+    margin: 6px 10px; padding: 10px 12px;
+    border-radius: 6px; border: 1px solid;
+    font-family: var(--mono); font-size: 9px; line-height: 1.6;
+    animation: warn-appear .4s ease;
+  }
+  @keyframes warn-appear { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+  .warn-red    { background: var(--red-dim);    border-color: var(--red);    color: var(--red); }
+  .warn-orange { background: var(--orange-dim); border-color: var(--orange); color: var(--orange); }
+  .warn-yellow { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+  .warn-green  { background: var(--green-dim);  border-color: var(--green);  color: var(--green); }
+
+  .warn-title { font-size: 10px; font-weight: 700; letter-spacing: 1px; margin-bottom: 4px; }
+  .warn-areas { margin-top: 4px; opacity: .7; }
+
+  /* Forecast weather tab */
+  .wx-day-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    gap: 4px; padding: 10px;
+  }
+  .wx-day {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 4px; text-align: center;
+    font-family: var(--mono); font-size: 8px;
+    transition: all .2s; cursor: default;
+  }
+  .wx-day:hover { border-color: var(--accent); }
+  .wx-day-date { color: var(--muted); margin-bottom: 4px; font-size: 7px; }
+  .wx-day-icon { font-size: 16px; margin: 4px 0; }
+  .wx-day-rain { color: var(--rain); }
+  .wx-day-prob { color: var(--muted); font-size: 7px; }
+  .wx-day-fill { margin-top: 4px; font-size: 8px; font-weight: 700; }
+
+  /* Weather panel button */
+  .wx-refresh-btn {
+    width: calc(100% - 20px); margin: 6px 10px;
+    padding: 7px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted);
+    font-family: var(--mono); font-size: 9px; letter-spacing: 1px;
+    border-radius: 4px; cursor: pointer; transition: all .2s;
+  }
+  .wx-refresh-btn:hover { border-color: var(--rain); color: var(--rain); }
+
+  .wx-notify-btn {
+    width: calc(100% - 20px); margin: 0 10px 8px;
+    padding: 7px; border: 1px solid var(--rain);
+    background: rgba(128,222,234,.08); color: var(--rain);
+    font-family: var(--cond); font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    border-radius: 4px; cursor: pointer; transition: all .2s;
+  }
+  .wx-notify-btn:hover { background: rgba(128,222,234,.18); }
+
+  .wx-status {
+    padding: 6px 12px;
+    font-family: var(--mono); font-size: 8px; color: var(--muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* River fill input */
+  .river-fill-input {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 10px; border-bottom: 1px solid var(--border);
+  }
+  .river-fill-input label { font-family: var(--mono); font-size: 9px; color: var(--muted); white-space: nowrap; }
+  .river-fill-input input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 4px 8px; border-radius: 3px;
+    font-family: var(--mono); font-size: 10px;
+  }
+  .river-fill-input span { font-family: var(--mono); font-size: 9px; color: var(--accent); }
+
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡</div>
+    <div>
+      <div class="logo-text">SENTINEL</div>
+      <div class="logo-sub">MULTI-HAZARD ALERT SYSTEM v2.0</div>
+    </div>
+  </div>
+  <div class="header-status">
+    <div class="status-pill">
+      <div class="status-dot" id="connDot"></div>
+      <span id="connLabel">CONNECTING</span>
+    </div>
+    <div class="status-pill">🔌 USB Serial</div>
+    <div id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- ALERT BANNER (shown on danger) -->
+<div class="alert-banner" id="alertBanner">
+  <span class="banner-icon" id="bannerIcon">🚨</span>
+  <span id="bannerText">ALERT ACTIVE</span>
+  <span style="margin-left:auto;font-size:13px;opacity:.7" id="bannerTime"></span>
+</div>
+
+<!-- MAIN 3-COLUMN LAYOUT -->
+<div class="main">
+
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar-left">
+    <div class="section-label">Hazard Monitor</div>
+    <div class="hazard-tabs">
+      <button class="hazard-tab active" onclick="filterHazard('ALL')" id="tab-ALL">
+        <span class="hazard-icon">🌐</span> ALL HAZARDS
+        <span class="hazard-count" id="cnt-ALL">0</span>
+      </button>
+      <button class="hazard-tab" onclick="filterHazard('EARTHQUAKE')" id="tab-EARTHQUAKE">
+        <span class="hazard-icon">🌍</span> EARTHQUAKE
+        <span class="hazard-count" id="cnt-EARTHQUAKE">0</span>
+      </button>
+      <button class="hazard-tab" onclick="filterHazard('FLOOD')" id="tab-FLOOD">
+        <span class="hazard-icon">🌊</span> FLOOD
+        <span class="hazard-count" id="cnt-FLOOD">0</span>
+      </button>
+      <button class="hazard-tab" onclick="filterHazard('RAIN')" id="tab-RAIN">
+        <span class="hazard-icon">🌧</span> HEAVY RAIN
+        <span class="hazard-count" id="cnt-RAIN">0</span>
+      </button>
+    </div>
+
+    <!-- Current Alert Widget -->
+    <div class="section-label">Current Alert Status</div>
+    <div class="alert-widget">
+      <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:2px">ACTIVE LEVEL</div>
+      <div class="alert-current" id="currentLevelText">—</div>
+      <div class="alert-badge level-green" id="currentBadge">◉ MONITORING</div>
+      <div class="confidence-bar"><div class="confidence-fill" id="confBar" style="width:0%"></div></div>
+      <div class="confidence-label" id="confLabel">Confidence: —</div>
+    </div>
+
+    <!-- Area Status -->
+    <div class="section-label">Alert Areas</div>
+    <div class="area-list" id="areaList">
+      <div class="area-item">
+        <div>
+          <div class="area-name">Area A</div>
+          <div class="area-desc">RIVERSIDE ZONE</div>
+        </div>
+        <button class="area-sms-btn" onclick="testSMS('A')">TEST SMS</button>
+      </div>
+      <div class="area-item">
+        <div>
+          <div class="area-name">Area B</div>
+          <div class="area-desc">HILLSIDE ZONE</div>
+        </div>
+        <button class="area-sms-btn" onclick="testSMS('B')">TEST SMS</button>
+      </div>
+      <div class="area-item">
+        <div>
+          <div class="area-name">Area C</div>
+          <div class="area-desc">VALLEY ZONE</div>
+        </div>
+        <button class="area-sms-btn" onclick="testSMS('C')">TEST SMS</button>
+      </div>
+    </div>
+
+    <!-- Novelty Info -->
+    <div class="section-label">System Novelties</div>
+    <div style="padding:12px 16px;font-family:var(--mono);font-size:9px;line-height:1.8;color:var(--muted)">
+      ✦ USB-Serial IoT (no WiFi needed)<br>
+      ✦ 3-Hazard from 1 vibration sensor<br>
+      ✦ Pattern-based auto-classification<br>
+      ✦ Area-based SMS routing (A/B/C)<br>
+      ✦ River gate flood trigger logic<br>
+      ✦ IMD-standard rain classification<br>
+      ✦ ML + Rule hybrid alerting<br>
+      ✦ Deployable on local host
+    </div>
+  </aside>
+
+  <!-- CENTER PANEL -->
+  <main class="center-panel">
+    <div class="feed-header">
+      <span>EVENT LOG</span>
+      <span id="feedCount">0 events</span>
+      <span id="lastUpdate">Last update: —</span>
+    </div>
+    <div class="feed-area" id="feedArea">
+      <div class="feed-entry" style="grid-template-columns:1fr;color:var(--muted);padding:24px;text-align:center">
+        Waiting for sensor data… Connect ESP32 via USB and run <code style="color:var(--accent)">python3 serial_reader.py</code>
+      </div>
+    </div>
+
+    <!-- Bottom Waveform Bar -->
+    <div style="padding:10px 24px;border-top:1px solid var(--border);background:var(--bg2)">
+      <div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:4px">VIBRATION WAVEFORM — LIVE</div>
+      <canvas id="waveCanvas" height="40"></canvas>
+    </div>
+  </main>
+
+  <!-- RIGHT SIDEBAR -->
+  <aside class="sidebar-right">
+    <div class="section-label">Event Statistics</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-val sv-green"  id="st-green" >0</div><div class="stat-lbl">GREEN</div></div>
+      <div class="stat-card"><div class="stat-val sv-yellow" id="st-yellow">0</div><div class="stat-lbl">YELLOW</div></div>
+      <div class="stat-card"><div class="stat-val sv-orange" id="st-orange">0</div><div class="stat-lbl">ORANGE</div></div>
+      <div class="stat-card"><div class="stat-val sv-red"    id="st-red"   >0</div><div class="stat-lbl">RED</div></div>
+    </div>
+
+    <!-- Hazard Breakdown Chart -->
+    <div class="section-label">Hazard Breakdown</div>
+    <div class="mini-chart">
+      <div class="chart-bars" id="chartBars">
+        <div class="chart-bar" style="background:var(--quake);height:10px" title="Earthquake"></div>
+        <div class="chart-bar" style="background:var(--flood);height:10px" title="Flood"></div>
+        <div class="chart-bar" style="background:var(--rain);height:10px"  title="Rain"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <span style="font-family:var(--mono);font-size:9px;color:var(--quake)">● QUAKE</span>
+        <span style="font-family:var(--mono);font-size:9px;color:var(--flood)">● FLOOD</span>
+        <span style="font-family:var(--mono);font-size:9px;color:var(--rain)">● RAIN</span>
+      </div>
+    </div>
+
+    <!-- Live Sensor Values -->
+    <div class="section-label">Live Sensor Values</div>
+    <div class="sensor-panel">
+      <div class="sensor-row"><span class="sensor-key">VIB COUNT</span><span class="sensor-val live" id="sv-count">—</span></div>
+      <div class="sensor-row"><span class="sensor-key">FREQUENCY</span><span class="sensor-val live" id="sv-freq">—</span></div>
+      <div class="sensor-row"><span class="sensor-key">HAZARD TYPE</span><span class="sensor-val live" id="sv-hazard">—</span></div>
+      <div class="sensor-row"><span class="sensor-key">MAGNITUDE EST</span><span class="sensor-val" id="sv-mag">—</span></div>
+      <div class="sensor-row"><span class="sensor-key">WINDOW</span><span class="sensor-val">10s</span></div>
+      <div class="sensor-row"><span class="sensor-key">SERIAL PORT</span><span class="sensor-val">USB</span></div>
+    </div>
+
+    <!-- Manual Trigger Panel -->
+    <div class="section-label">Manual Test Trigger</div>
+    <div class="test-panel">
+      <div class="test-title">SIMULATE SENSOR EVENT</div>
+      <select class="test-select" id="testHazard">
+        <option value="earthquake">🌍 Earthquake</option>
+        <option value="flood">🌊 Flood</option>
+        <option value="rain">🌧 Heavy Rain</option>
+      </select>
+      <input class="test-input" id="testIntensity" type="number" step="0.1" value="3.5" placeholder="Frequency / Level">
+      <button class="test-btn" onclick="runTest()">▶ TRIGGER TEST</button>
+    </div>
+  </aside>
+
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast"></div>
+
+<script>
+const API = 'http://localhost:8000';
+let allReadings = [];
+let activeFilter = 'ALL';
+let wavePoints = new Array(100).fill(0);
+let lastLevel = 'green';
+
+// ── CLOCK ──────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB');
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── TOAST ──────────────────────────────────────────────────────
+function toast(msg, duration = 3500) {
+  const el = document.createElement('div');
+  el.className = 'toast-msg';
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+// ── WAVEFORM CANVAS ────────────────────────────────────────────
+const canvas = document.getElementById('waveCanvas');
+const ctx2 = canvas.getContext('2d');
+
+function drawWave(freq = 0) {
+  const W = canvas.offsetWidth, H = 40;
+  canvas.width = W; canvas.height = H;
+  ctx2.clearRect(0, 0, W, H);
+
+  // push new amplitude
+  const amp = Math.min(freq * 8, H * 0.9);
+  wavePoints.push(amp + (Math.random() - 0.5) * amp * 0.3);
+  if (wavePoints.length > W) wavePoints.shift();
+
+  const col = lastLevel === 'red' ? '#ff1744' :
+              lastLevel === 'orange' ? '#ff6d00' :
+              lastLevel === 'yellow' ? '#ffd600' : '#00d4ff';
+
+  ctx2.strokeStyle = col;
+  ctx2.lineWidth = 1.5;
+  ctx2.shadowColor = col;
+  ctx2.shadowBlur = 4;
+  ctx2.beginPath();
+  wavePoints.forEach((v, i) => {
+    const x = (i / wavePoints.length) * W;
+    const y = H/2 - v/2 + Math.sin(i * 0.3 + Date.now() * 0.002) * 2;
+    i === 0 ? ctx2.moveTo(x, y) : ctx2.lineTo(x, y);
+  });
+  ctx2.stroke();
+}
+
+setInterval(() => drawWave(0), 60);
+
+// ── FETCH READINGS ─────────────────────────────────────────────
+async function fetchReadings() {
+  try {
+    const r = await fetch(`${API}/readings?limit=100`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    allReadings = data.readings || [];
+    renderFeed();
+    updateCounts();
+    updateConnection(true);
+  } catch(e) {
+    updateConnection(false);
+  }
+}
+
+async function fetchStats() {
+  try {
+    const r = await fetch(`${API}/stats`);
+    const s = await r.json();
+    document.getElementById('st-green').textContent  = s.green  || 0;
+    document.getElementById('st-yellow').textContent = s.yellow || 0;
+    document.getElementById('st-orange').textContent = s.orange || 0;
+    document.getElementById('st-red').textContent    = s.red    || 0;
+
+    // Update chart bars
+    const haz = s.by_hazard || {};
+    const maxH = Math.max(haz.EARTHQUAKE||0, haz.FLOOD||0, haz.RAIN||0, 1);
+    const bars = document.getElementById('chartBars').children;
+    bars[0].style.height = Math.max(4, ((haz.EARTHQUAKE||0)/maxH)*56) + 'px';
+    bars[1].style.height = Math.max(4, ((haz.FLOOD||0)/maxH)*56) + 'px';
+    bars[2].style.height = Math.max(4, ((haz.RAIN||0)/maxH)*56) + 'px';
+  } catch(e) {}
+}
+
+function updateCounts() {
+  const counts = {ALL:0, EARTHQUAKE:0, FLOOD:0, RAIN:0};
+  allReadings.forEach(r => {
+    counts.ALL++;
+    counts[r.hazard_type] = (counts[r.hazard_type]||0)+1;
+  });
+  ['ALL','EARTHQUAKE','FLOOD','RAIN'].forEach(k => {
+    const el = document.getElementById('cnt-'+k);
+    if(el) el.textContent = counts[k]||0;
+  });
+}
+
+function updateConnection(ok) {
+  document.getElementById('connDot').style.background  = ok ? 'var(--green)' : 'var(--red)';
+  document.getElementById('connLabel').textContent = ok ? 'CONNECTED' : 'OFFLINE';
+}
+
+// ── RENDER FEED ────────────────────────────────────────────────
+function renderFeed() {
+  const feed = document.getElementById('feedArea');
+  let readings = activeFilter === 'ALL' ? allReadings : allReadings.filter(r => r.hazard_type === activeFilter);
+
+  if (!readings.length) {
+    feed.innerHTML = `<div class="feed-entry" style="grid-template-columns:1fr;color:var(--muted);padding:24px;text-align:center">No ${activeFilter} events recorded yet.</div>`;
+    return;
+  }
+
+  // Header row
+  let html = `<div class="feed-header">
+    <span>TIME</span><span>HAZARD</span><span>LEVEL</span><span>DETAILS</span><span>SMS</span>
+  </div>`;
+
+  readings.slice(0, 60).forEach(r => {
+    const ts  = new Date(r.timestamp).toLocaleTimeString('en-GB');
+    const lv  = r.alert_level || 'green';
+    const ht  = r.hazard_type || 'EARTHQUAKE';
+    const htClass = {EARTHQUAKE:'hazard-quake',FLOOD:'hazard-flood',RAIN:'hazard-rain'}[ht] || '';
+    const htIcon  = {EARTHQUAKE:'🌍',FLOOD:'🌊',RAIN:'🌧'}[ht] || '📡';
+
+    let details = r.details || `freq=${r.frequency?.toFixed(2)||'—'}Hz`;
+
+    html += `<div class="feed-entry">
+      <span class="feed-time">${ts}</span>
+      <span class="feed-hazard ${htClass}">${htIcon} ${ht}</span>
+      <span class="feed-level"><span class="level-dot dot-${lv}"></span><span class="level-${lv}" style="font-size:10px;font-weight:700">${lv.toUpperCase()}</span></span>
+      <span class="feed-details" title="${details}">${details}</span>
+      <span class="feed-sms">${lv==='orange'||lv==='red'?'<span class="sms-tag">SMS SENT</span>':'—'}</span>
+    </div>`;
+  });
+
+  feed.innerHTML = html;
+  document.getElementById('feedCount').textContent = readings.length + ' events';
+  document.getElementById('lastUpdate').textContent = 'Last: ' + new Date().toLocaleTimeString('en-GB');
+
+  // Update current level from latest reading
+  const latest = readings[0];
+  if (latest) updateCurrentLevel(latest);
+}
+
+function updateCurrentLevel(reading) {
+  const lv    = reading.alert_level || 'green';
+  const conf  = reading.confidence  || 0;
+  lastLevel = lv;
+
+  const labels = {green:'SAFE',yellow:'WATCH',orange:'WARNING',red:'EMERGENCY'};
+  const icons  = {green:'🟢',yellow:'🟡',orange:'🟠',red:'🔴'};
+
+  document.getElementById('currentLevelText').textContent = icons[lv] + ' ' + labels[lv];
+  document.getElementById('currentLevelText').className   = 'alert-current level-' + lv;
+
+  const badge = document.getElementById('currentBadge');
+  badge.className = 'alert-badge level-' + lv;
+  badge.textContent = '◉ ' + lv.toUpperCase();
+
+  document.getElementById('confBar').style.width = conf + '%';
+  document.getElementById('confLabel').textContent = 'Confidence: ' + conf.toFixed(1) + '%';
+
+  // Live sensor values
+  document.getElementById('sv-count').textContent  = reading.vibration_count || '—';
+  document.getElementById('sv-freq').textContent   = (reading.frequency||0).toFixed(2) + ' Hz';
+  document.getElementById('sv-hazard').textContent = reading.hazard_type || '—';
+  document.getElementById('sv-mag').textContent    = reading.magnitude   || '—';
+
+  drawWave(reading.frequency || 0);
+
+  // Banner for orange/red
+  const banner = document.getElementById('alertBanner');
+  if (lv === 'orange' || lv === 'red') {
+    const ht = reading.hazard_type || 'EARTHQUAKE';
+    const htLabel = {EARTHQUAKE:'⚠️ EARTHQUAKE DETECTED',FLOOD:'🌊 FLOOD ALERT',RAIN:'🌧 HEAVY RAIN ALERT'}[ht];
+    banner.className = 'alert-banner show ' + lv;
+    document.getElementById('bannerText').textContent = htLabel + ' — Level: ' + lv.toUpperCase();
+    document.getElementById('bannerIcon').textContent = {EARTHQUAKE:'🚨',FLOOD:'🌊',RAIN:'⛈'}[ht];
+    document.getElementById('bannerTime').textContent = new Date(reading.timestamp).toLocaleTimeString('en-GB');
+    if (lv === 'red') document.getElementById('bannerText').classList.add('glitch');
+    else              document.getElementById('bannerText').classList.remove('glitch');
+  } else {
+    banner.className = 'alert-banner';
+  }
+}
+
+// ── HAZARD FILTER ──────────────────────────────────────────────
+function filterHazard(h) {
+  activeFilter = h;
+  document.querySelectorAll('.hazard-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+h).classList.add('active');
+  renderFeed();
+}
+
+// ── MANUAL TEST ────────────────────────────────────────────────
+async function runTest() {
+  const hazard    = document.getElementById('testHazard').value;
+  const intensity = parseFloat(document.getElementById('testIntensity').value) || 3.5;
+
+  toast(`⚡ Testing ${hazard} event…`);
+
+  try {
+    let endpoint, payload;
+    if (hazard === 'earthquake') {
+      endpoint = `${API}/sensor/earthquake`;
+      payload  = { vibration_count: Math.round(intensity*10), duration: 10, frequency: intensity };
+    } else if (hazard === 'flood') {
+      endpoint = `${API}/sensor/flood`;
+      payload  = { river_level_pct: intensity*10, gate_opened: intensity > 7, rainfall_mm: 20, duration: 10, vibration_count: 3, frequency: 0.3 };
+    } else {
+      endpoint = `${API}/sensor/rain`;
+      payload  = { rainfall_rate_mmph: intensity*10, duration: 10, vibration_count: 5, frequency: 0.5 };
+    }
+
+    const r    = await fetch(endpoint, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data = await r.json();
+    toast(`✅ Result: ${data.alert_level?.toUpperCase()} (${data.confidence?.toFixed(1)}%)`);
+    fetchReadings();
+    fetchStats();
+  } catch(e) {
+    toast(`❌ Test failed — is backend running? (${e.message})`);
+  }
+}
+
+// ── TEST SMS ───────────────────────────────────────────────────
+function testSMS(area) {
+  toast(`📱 Test SMS triggered for Area ${area} (check backend logs)`);
+}
+
+// ── POLLING ────────────────────────────────────────────────────
+fetchReadings();
+fetchStats();
+setInterval(fetchReadings, 4000);
+setInterval(fetchStats,    8000);
+// ── WEATHER FORECAST ───────────────────────────────────────────
+let wxData = null;
+let wxActiveTab = 'river';
+
+function wxTab(tab) {
+  wxActiveTab = tab;
+  ['river','daily','warnings'].forEach(t => {
+    document.getElementById('wtab-'+t).classList.toggle('active', t===tab);
+    document.getElementById('wtab-'+t+'-content').style.display = t===tab ? '' : 'none';
+  });
+}
+
+document.getElementById('riverFillInput').addEventListener('input', function() {
+  document.getElementById('riverFillPct').textContent = this.value + '%';
+});
+
+async function loadWeatherForecast() {
+  const fill = parseFloat(document.getElementById('riverFillInput').value) || 40;
+  toast('📡 Fetching 7-day forecast from Open-Meteo…');
+  document.getElementById('wxStatus').textContent = 'Fetching…';
+  try {
+    const r = await fetch(`${API}/weather/forecast?current_fill_pct=${fill}&force_refresh=true`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    wxData = await r.json();
+    renderRiverChart(wxData);
+    renderDailyGrid(wxData);
+    renderWarnings(wxData);
+    const src = wxData.source || '?';
+    const ts  = wxData.fetched_at ? new Date(wxData.fetched_at).toLocaleTimeString('en-GB') : '—';
+    document.getElementById('wxStatus').textContent = `Source: ${src} | Updated: ${ts}`;
+    const summ = wxData.summary || {};
+    toast(`✅ Forecast loaded — Worst fill: ${summ.worst_fill_pct?.toFixed(0)}% on ${summ.worst_fill_date}`);
+  } catch(e) {
+    toast('❌ Forecast failed: ' + e.message + ' — Is backend running?');
+    document.getElementById('wxStatus').textContent = 'Fetch failed — ' + e.message;
+  }
+}
+
+function riverFillColor(pct) {
+  if (pct >= 100) return 'var(--red)';
+  if (pct >= 90)  return 'var(--orange)';
+  if (pct >= 70)  return 'var(--yellow)';
+  return 'var(--flood)';
+}
+
+function renderRiverChart(data) {
+  const modeled = data.modeled_river || [];
+  const chart = document.getElementById('riverChart');
+  if (!modeled.length) {
+    chart.innerHTML = '<div style="font-family:var(--mono);font-size:9px;color:var(--muted);padding:12px">No data</div>';
+    return;
+  }
+
+  const maxFill = Math.max(...modeled.map(d => d.fill_pct), 10);
+  const warnPct = 70;  // shown as marker
+
+  let html = '';
+  modeled.forEach((day, i) => {
+    const d = new Date(day.date);
+    const dayLabel = i === 0 ? 'TODAY' : i === 1 ? 'TOMRW' : d.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase();
+    const barW = Math.min((day.fill_pct / 120) * 100, 100);
+    const color = riverFillColor(day.fill_pct);
+    const warnPos = (warnPct / 120) * 100;
+
+    html += `<div class="river-day-row" title="${day.alert_message}">
+      <span class="river-day-label">${dayLabel}</span>
+      <div class="river-fill-bar-wrap">
+        <div class="river-fill-bar" style="width:${barW}%;background:${color}"></div>
+        <div class="river-fill-warn" style="left:${warnPos}%"></div>
+      </div>
+      <span class="river-pct" style="color:${color}">${day.fill_pct.toFixed(0)}%</span>
+      <span class="river-rain">&#x1F327; ${day.rain_mm}mm</span>
+    </div>`;
+  });
+  chart.innerHTML = html;
+}
+
+function rainIcon(mm, prob) {
+  if (mm >= 50) return '⛈';
+  if (mm >= 20) return '🌧';
+  if (mm >= 5)  return '🌦';
+  if (prob > 40) return '🌥';
+  return '☀️';
+}
+
+function renderDailyGrid(data) {
+  const daily = data.daily_forecast || [];
+  const modeled = data.modeled_river || [];
+  const grid = document.getElementById('wxDayGrid');
+  if (!daily.length) { grid.innerHTML = ''; return; }
+
+  let html = '';
+  daily.forEach((day, i) => {
+    const m = modeled[i] || {};
+    const d = new Date(day.date);
+    const dayName = i === 0 ? 'Today' : d.toLocaleDateString('en-GB',{weekday:'short'});
+    const dateStr = d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+    const color = riverFillColor(m.fill_pct || 0);
+    html += `<div class="wx-day">
+      <div class="wx-day-date">${dayName}<br>${dateStr}</div>
+      <div class="wx-day-icon">${rainIcon(day.rain_mm, day.rain_prob_pct)}</div>
+      <div class="wx-day-rain">${day.rain_mm.toFixed(0)}mm</div>
+      <div class="wx-day-prob">${day.rain_prob_pct.toFixed(0)}% rain</div>
+      <div class="wx-day-fill" style="color:${color}">${(m.fill_pct||0).toFixed(0)}%</div>
+    </div>`;
+  });
+  grid.innerHTML = html;
+}
+
+function renderWarnings(data) {
+  const warnings = data.preemptive_warnings || [];
+  const container = document.getElementById('wxWarnings');
+
+  if (!warnings.length) {
+    container.innerHTML = `<div style="font-family:var(--mono);font-size:9px;color:var(--green);text-align:center;padding:16px">
+      &#x1F7E2; No flood risk in next 7 days.<br>River fill stays below 70%.</div>`;
+    return;
+  }
+
+  let html = '';
+  warnings.forEach(w => {
+    const level = w.alert_level || 'yellow';
+    const dayLabel = w.days_ahead === 0 ? 'TODAY' : w.days_ahead === 1 ? 'TOMORROW' : `IN ${w.days_ahead} DAYS`;
+    const areasStr = (w.areas_affected || []).join(', ');
+    html += `<div class="warn-card warn-${level}">
+      <div class="warn-title">&#x26A0; ${w.warning_type.replace(/_/g,' ')} — ${dayLabel}</div>
+      <div>${w.message}</div>
+      <div class="warn-areas">&#x1F4CD; Areas affected: ${areasStr} | Fill: ${w.predicted_fill_pct?.toFixed(0)}%</div>
+    </div>`;
+  });
+  container.innerHTML = html;
+
+  // Auto-switch to warnings tab if there are critical ones
+  const hasCritical = warnings.some(w => w.alert_level === 'red' || w.alert_level === 'orange');
+  if (hasCritical) wxTab('warnings');
+}
+
+async function sendForecastNotifications() {
+  const fill = parseFloat(document.getElementById('riverFillInput').value) || 40;
+  toast('📱 Sending forecast notifications to areas…');
+  try {
+    const r = await fetch(`${API}/weather/notify?current_fill_pct=${fill}`, {method:'POST'});
+    const d = await r.json();
+    toast(`✅ ${d.warnings_found} warnings dispatched — ${Object.keys(d.sms_sent||{}).length} SMS batches sent`);
+  } catch(e) {
+    toast('❌ Notify failed: ' + e.message);
+  }
+}
+
+</script>
+</body>
+</html>

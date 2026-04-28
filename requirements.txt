@@ -1,0 +1,19 @@
+fastapi==0.111.0
+uvicorn==0.29.0
+pyserial==3.5
+requests==2.31.0
+twilio==8.16.0
+scikit-learn==1.4.2
+joblib==1.4.0
+pandas==2.2.2
+numpy==1.26.4
+pydantic==2.7.1
+# ── NEW: Encryption (AES-256-GCM + ECDH) ─────────────────────────────────
+cryptography>=42.0.0
+# ── NEW: DSL protocol engine ──────────────────────────────────────────────
+pyyaml>=6.0.1
+# ── NEW: MQTT bridge (optional) ───────────────────────────────────────────
+paho-mqtt>=2.0.0
+-e 
+# ── Weather forecast (Open-Meteo, no API key) ───────────────────────────
+# requests already listed above

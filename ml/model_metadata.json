@@ -1,0 +1,19 @@
+{
+  "accuracy": 91.54,
+  "cv_accuracy": 88.92,
+  "features": [
+    "magnitude",
+    "depth",
+    "cdi",
+    "mmi",
+    "sig"
+  ],
+  "classes": [
+    "green",
+    "orange",
+    "red",
+    "yellow"
+  ],
+  "n_estimators": 200,
+  "model_type": "RandomForestClassifier"
+}
